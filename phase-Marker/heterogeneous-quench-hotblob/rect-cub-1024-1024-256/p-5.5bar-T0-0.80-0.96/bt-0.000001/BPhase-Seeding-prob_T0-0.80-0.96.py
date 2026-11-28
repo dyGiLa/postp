@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import os
 
 root_dir = '/home/heidi/ReHD3/dyGiLa-project/project_462000960/heterogenouos-quench/rect-cub-1024-1024-256/p-5.5bar-T0-0.80-0.96/bt-0.000001/'
-BPhaseSeedingProbCSV = 'BPhase-Seeding-prob_T0-0.80-0.96.csv'
+BPhaseSeedingProbCSV = 'BPhase-Seeding-prob_T0-0.80-0.96-II.csv'
 # Read CSV
 CSV_Path = os.path.join(root_dir, BPhaseSeedingProbCSV)
 df = pd.read_csv(CSV_Path, skipinitialspace=True)
@@ -57,7 +57,7 @@ for idx, row in df.iterrows():
 ax.set_xlabel(r'$T_{ambient}/T_c$',fontsize = 26.0)
 ax.set_ylabel(r'B-phase Seeding Probability',fontsize = 26.0)
 ax.set_xlim(0.8, 0.97)    
-ax.set_ylim(-0.1, 1.5)
+ax.set_ylim(-0.1, 0.5)
 
 
 # Enable minor ticks

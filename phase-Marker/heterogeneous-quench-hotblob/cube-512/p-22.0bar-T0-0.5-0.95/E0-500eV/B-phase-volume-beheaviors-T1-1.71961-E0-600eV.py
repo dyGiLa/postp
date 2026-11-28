@@ -87,7 +87,7 @@ ax.grid(True)
 
 fig.subplots_adjust(left=0.15, bottom=0.18)  # space for labels
     
-plot_name = 'B-phase-Bubble-Beheavior-E0-600eV-blobR-3.07um-AllSamples.png'
+plot_name = 'B-phase-Bubble-Beheavior-E0-600eV-T1-6.90615-AllSamples.png'
 output_path = os.path.join(root_dir, plot_name)
 print("output_path : ", output_path)
         
