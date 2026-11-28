@@ -14,14 +14,27 @@ import matplotlib.pyplot as plt
 ############################################################
 
 ROOT_DIR = "/home/heidi/ReHD3/dyGiLa-project/project_462000960/heterogenouos-quench/rect-cub-1024-1024-256/p-5.5bar-T0-0.80-0.96/bt-0.000001"
-
 # fixed T0 mapping
-T0_VALUES = [0.80, 0.82, 0.84, 0.86, 0.88,
-             0.90, 0.92, 0.94, 0.96]
+T0_VALUES = [0.80, 0.82, 0.84, 0.86, 0.88, 0.90, 0.92, 0.94, 0.96]
 
 # plotting marker sizes
 MARKER_SIZE = 70
 
+# tol for machine zero
+tol = 1e-12
+
+# plot line color sheet
+colors = [
+    'red',
+    'blue',
+    'black',
+    'magenta',
+    'darkorange',
+    'darkcyan',
+    'purple',
+    'brown',
+    'deeppink'
+]
 
 ############################################################
 # STORAGE
@@ -42,15 +55,14 @@ MARKER_SIZE = 70
 
 data_by_T0 = defaultdict(lambda: defaultdict(list))
 
-# maps R_iniBlob_um -> E0
+# maps R_iniBlob_um -> E0, initialize dictionary
 R_to_E0 = {}
 
 ############################################################
 # FIND ALL phaseVolume-stream.csv FILES
 ############################################################
 
-pattern = os.path.join(
-    ROOT_DIR,
+pattern = os.path.join(ROOT_DIR,
     "E0-*eV",
     "RSeed-*-T0-0.80-0.96",
     "p-5.5-T1-*",
@@ -59,7 +71,6 @@ pattern = os.path.join(
 )
 
 csv_files = glob.glob(pattern)
-
 print("\nFound CSV files =", len(csv_files))
 
 
@@ -68,18 +79,14 @@ print("\nFound CSV files =", len(csv_files))
 ############################################################
 
 for csv_file in csv_files:
-
     try:
-
         print("\nProcessing:")
         print(csv_file)
 
         ####################################################
         # Read CSV
         ####################################################
-
         df = pd.read_csv(csv_file)
-
         if df.empty:
             print("Empty CSV, skipping.")
             continue
@@ -88,15 +95,11 @@ for csv_file in csv_files:
         # Extract T1 from folder name
         ####################################################
 
-        # path:
-        # .../p-5.5-T1-2.24277/stats/phaseVolume-stream.csv
+        # path: .../p-5.5-T1-2.24277/stats/phaseVolume-stream.csv
+        # catch the "p-5.5-T1-2.24277"
+        p_dir = os.path.basename(os.path.dirname(os.path.dirname(csv_file)))
 
-        p_dir = os.path.basename(
-            os.path.dirname(
-                os.path.dirname(csv_file)
-            )
-        )
-
+        # delete "p-5.5-T1-" from p_dir
         T1_str = p_dir.replace("p-5.5-T1-", "")
         T1_val = float(T1_str)
         print("T1_val: ", T1_val)
@@ -104,13 +107,13 @@ for csv_file in csv_files:
         ####################################################
         # Extract E0 folder
         ####################################################
-
         # .../E0-450eV/... /E0-512.5/...
-
+        # os.sep returns "/" on UNIX;
+        # string saved in csv_file split with "/"
         parts = csv_file.split(os.sep)
-
         E0_folder = None
 
+        # scan all parts with regex "E0-\d+\.?\d*eV"
         for p in parts:
             if re.match(r"E0-\d+\.?\d*eV", p):
                 E0_folder = p
@@ -124,7 +127,7 @@ for csv_file in csv_files:
         ####################################################
         # Extract numeric E0
         ####################################################
-
+        # capture the number with (\d+\.?\d*)
         match_E0 = re.search(r"E0-(\d+\.?\d*)eV", E0_folder)
         print("match_E0: ", match_E0)
         print("match_E0.group(): ", match_E0.group())
@@ -133,6 +136,7 @@ for csv_file in csv_files:
             print("Cannot parse E0.")
             continue
 
+        # grab the E0 number as a float type
         E0_value = float(match_E0.group(1))
         print("E0_value: ", E0_value)
 
@@ -141,24 +145,19 @@ for csv_file in csv_files:
         ####################################################
 
         t1_pattern = os.path.join(
-            ROOT_DIR,
-            E0_folder,
-            "RSeed-*-T0-0.80-0.96",
-            "p-5.5-T1-*"
+            ROOT_DIR,E0_folder,
+            "RSeed-*-T0-0.80-0.96","p-5.5-T1-*"
         )
 
         t1_dirs = glob.glob(t1_pattern)
 
+        # initialize a set to prepare unique T1 catch
         unique_T1 = set()
 
         for d in t1_dirs:
-
             dname = os.path.basename(d)
-
             try:
-                t1_tmp = float(
-                    dname.replace("p-5.5-T1-", "")
-                )
+                t1_tmp = float(dname.replace("p-5.5-T1-", ""))
                 unique_T1.add(t1_tmp)
 
             except:
@@ -213,12 +212,8 @@ for csv_file in csv_files:
         ####################################################
 
         data_by_T0[T0][R_iniBlob_um].append({
-
-            "p9VR": p9VR,
-            "p5VR": p5VR,
-            "p9VSpeed": p9VSpeed,
-            "p5VSpeed": p5VSpeed
-
+            "p9VR": p9VR,"p5VR": p5VR,
+            "p9VSpeed": p9VSpeed,"p5VSpeed": p5VSpeed
         })
 
     except Exception as e:
@@ -232,7 +227,6 @@ print("R_to_E0: ", R_to_E0)
 ############################################################
 # CALCULATE PROBABILITIES
 ############################################################
-
 # probability_by_T0[T0] = [(R, prob), ...]
 probability_by_T0 = defaultdict(list)
 
@@ -259,63 +253,45 @@ for T0 in sorted(data_by_T0.keys()):
         ####################################################
         # YOUR FILTERS
         ####################################################
-        tol = 1e-12
         
         # case of A-phase decay
         # BSucSeedingFilter1 = (
-        #     (p9VR != 0.) &
-        #     (p5VR != 0.) &
-        #     (p9VSpeed < 0.) &
-        #     (p5VSpeed > 0.)
+        #     (p9VR != 0.) & (p5VR != 0.)
+        #     & (p9VSpeed < 0.) & (p5VSpeed > 0.)
         # )
-
         BSucSeedingFilter1 = (
-            (np.abs(p9VR) > tol) &
-            (np.abs(p5VR) > tol) &
-            (p9VSpeed < 0.) &
-            (p5VSpeed > 0.)
+            (np.abs(p9VR) > tol) & (np.abs(p5VR) > tol)
+            & (p9VSpeed < 0.) & (p5VSpeed > 0.)
         )
-
         
         # # case of A-phase eliminated
         # BSucSeedingFilter2 = (
-        #     (p9VR == 0.) &
-        #     (p5VR != 0.) &
-        #     (p9VSpeed == 0.)
+        #     (p9VR == 0.) & (p5VR != 0.)
+        #     & (p9VSpeed == 0.)
         # )
+        BSucSeedingFilter2 = (
+            (np.abs(p9VR) < tol) & (np.abs(p5VR) > tol)
+            & (np.abs(p9VSpeed) < tol)
+        )
 
         # # case of A-phase eliminated but moving
         # BSucSeedingFilter3 = (
-        #     (p9VR == 0.) &
-        #     (p5VR != 0.) &
-        #     (p9VSpeed < 0.)
+        #     (p9VR == 0.) & (p5VR != 0.)
+        #     & (p9VSpeed < 0.)
         # )
-
-        # case of A-phase eliminated
-        BSucSeedingFilter2 = (
-            (np.abs(p9VR) < tol) &
-            (np.abs(p5VR) > tol) &
-            (np.abs(p9VSpeed) < tol)
-        )
-
-        # case of A-phase eliminated but moving
         BSucSeedingFilter3 = (
-            (np.abs(p9VR) < tol) &
-            (np.abs(p5VR) > tol) &
-            (p9VSpeed < 0.)
+            (np.abs(p9VR) < tol) & (np.abs(p5VR) > tol)
+            & (p9VSpeed < 0.)
         )
         
         # unusual B-phase defects
         # BSucSeedingFilter4 = (
-        #     (p9VR != 0.) &
-        #     (p5VR != 0.) &
-        #     ((p9VSpeed * p5VSpeed) > 0.)
+        #     (p9VR != 0.) & (p5VR != 0.)
+        #     & ((p9VSpeed * p5VSpeed) > 0.)
         # )
-
         BSucSeedingFilter4 = (
-            (np.abs(p9VR) > tol) &
-            (np.abs(p5VR) > tol) &
-            ((p9VSpeed * p5VSpeed) > 0.)
+            (np.abs(p9VR) > tol) & (np.abs(p5VR) > tol)
+            & ((p9VSpeed * p5VSpeed) > 0.)
         )
         
         ####################################################
@@ -328,18 +304,12 @@ for T0 in sorted(data_by_T0.keys()):
         eventCountFilter4 = np.sum(BSucSeedingFilter4)
 
         BSucEventsCount = (
-            eventCountFilter1 +
-            eventCountFilter2 +
-            eventCountFilter3 +
-            eventCountFilter4
+            eventCountFilter1 + eventCountFilter2
+            + eventCountFilter3 + eventCountFilter4
         )
 
         numOfTry = len(tries)
-
-        prob = (
-            BSucEventsCount / numOfTry
-            if numOfTry > 0 else 0
-        )
+        prob = (BSucEventsCount / numOfTry if numOfTry > 0 else 0)
 
         ####################################################
         # PRINT DEBUG INFORMATION
@@ -419,121 +389,51 @@ for T0 in sorted(data_by_T0.keys()):
 # SAVE CSV FILES
 ############################################################
 
-output_csv_dir = os.path.join(
-    ROOT_DIR,
-    "BSucSeeding_Probability_CSV"
-)
-
+output_csv_dir = os.path.join(ROOT_DIR, "BSucSeeding_Probability_CSV")
 os.makedirs(output_csv_dir, exist_ok=True)
 
 for T0 in sorted(probability_by_T0.keys()):
-
     csv_path = os.path.join(
-        output_csv_dir,
-        f"BSucSeedingProbability-T0-{T0:.2f}.csv"
+        output_csv_dir,f"BSucSeedingProbability-T0-{T0:.2f}.csv"
     )
 
     with open(csv_path, "w", newline="") as f:
-
         writer = csv.writer(f)
-
         writer.writerow([
-            "E0_value",
-            "R_iniBlob_um",
-            "BSucSeedingProbability"
+            "E0_value","R_iniBlob_um","BSucSeedingProbability"
         ])
 
         for R, prob in sorted(probability_by_T0[T0]):
-
             writer.writerow([R_to_E0[R], R, prob])
 
     print("\nSaved:", csv_path)
 
 
 ############################################################
-# PLOT
+# plot all R_iniBlob vs Prob in same plot
 ############################################################
 
 fig, ax = plt.subplots(figsize=(12, 8))
 
-colors = [
-    'red',
-    'blue',
-    'black',
-    'magenta',
-    'darkorange',
-    'darkcyan',
-    'purple',
-    'brown',
-    'deeppink'
-]
-
 for i, T0 in enumerate(sorted(probability_by_T0.keys())):
-
     data = sorted(probability_by_T0[T0])
-
     R_vals = [x[0] for x in data]
     probs = [x[1] for x in data]
 
-    ax.plot(
-        R_vals,
-        probs,
-        linestyle='--',
-        color=colors[i]
-    )
+    ax.plot(R_vals, probs, linestyle='--', color=colors[i])
+    ax.scatter(R_vals, probs, s=MARKER_SIZE, color=colors[i], label=fr'$T_0={T0:.2f}T_c$')
 
-    ax.scatter(
-        R_vals,
-        probs,
-        s=MARKER_SIZE,
-        color=colors[i],
-        label=fr'$T_0={T0:.2f}T_c$'
-    )
-
-############################################################
-# LABELS
-############################################################
-
-ax.set_xlabel(
-    r'$R_{iniBlob}/\mu m$',
-    fontsize=24
-)
-
-ax.set_ylabel(
-    r'B-phase Seeding Probability',
-    fontsize=24
-)
-
+ax.set_xlabel(r'$R_{iniBlob}/\mu m$', fontsize=24)
+ax.set_ylabel(r'B-phase Seeding Probability', fontsize=24)
 ax.set_title(
     "B-phase Seeding Prob vs. Radius of Ini-Blob within $3.23 \mu m$ Slab",
-    fontsize=18,
-    pad=20
-)
-
+    fontsize=18, pad=20)
 ax.set_ylim(-0.05, 1.05)
 
 ax.minorticks_on()
-
-ax.grid(
-    True,
-    which='major',
-    linestyle='-',
-    linewidth=0.8
-)
-
-ax.grid(
-    True,
-    which='minor',
-    linestyle=':',
-    linewidth=0.5,
-    color='gray'
-)
-
-ax.tick_params(
-    axis='both',
-    which='major',
-    labelsize=18
-)
+ax.grid(True, which='major', linestyle='-', linewidth=0.8)
+ax.grid(True, which='minor', linestyle=':', linewidth=0.5, color='gray')
+ax.tick_params(axis='both', which='major', labelsize=18)
 
 # ax.legend(
 #     prop={'size': 14},
@@ -543,33 +443,15 @@ ax.tick_params(
 handles, labels = ax.get_legend_handles_labels()
 
 if len(handles) > 0:
-    ax.legend(
-        handles,
-        labels,
-        prop={'size': 14},
-        loc='best'
-    )
+    ax.legend(handles, labels, prop={'size': 14}, loc='best')
 
-fig.subplots_adjust(
-    left=0.15,
-    bottom=0.15,
-    top=0.80
-)
+fig.subplots_adjust(left=0.15, bottom=0.15, top=0.80)
     
 ############################################################
 # SAVE FIGURE
 ############################################################
-plot_name = os.path.join(
-    ROOT_DIR,
-    "BSucSeedingProbability_vs_RiniBlob.png"
-)
-
-
-fig.savefig(
-    plot_name,
-    dpi=300,
-    pad_inches=0.02
-)
+plot_name = os.path.join(ROOT_DIR, "BSucSeedingProbability_vs_RiniBlob.png")
+fig.savefig(plot_name, dpi=300, pad_inches=0.02)
 
 plt.close(fig)
 
@@ -577,125 +459,52 @@ print("\nSaved plot:")
 print(plot_name)
 
 ############################################################
-# INDIVIDUAL T0 PLOTS
+# plot all R_iniBlob vs Prob in T0 plots
 ############################################################
-
-individual_plot_dir = os.path.join(
-    ROOT_DIR,
-    "BSucSeeding_Probability_vs_RiniBlob_T0-0.80-0.96"
-)
-
+individual_plot_dir = os.path.join(ROOT_DIR, "BSucSeeding_Probability_vs_RiniBlob_T0-0.80-0.96")
 os.makedirs(individual_plot_dir, exist_ok=True)
-
-# use same colors as combined plot
-plot_colors = [
-    'red',
-    'blue',
-    'black',
-    'magenta',
-    'darkorange',
-    'darkcyan',
-    'purple',
-    'brown',
-    'deeppink'
-]
 
 for i, T0 in enumerate(sorted(probability_by_T0.keys())):
 
-    fig_single, ax_single = plt.subplots(
-        figsize=(12, 8)
-    )
+    fig_single, ax_single = plt.subplots(figsize=(12, 8))
 
     data = sorted(probability_by_T0[T0])
-
     R_vals = [x[0] for x in data]
     probs = [x[1] for x in data]
 
-    color = plot_colors[i % len(plot_colors)]
+    c = colors[i % len(colors)]
 
     ########################################################
     # plot
     ########################################################
 
-    ax_single.plot(
-        R_vals,
-        probs,
-        linestyle='--',
-        linewidth=2,
-        color=color
-    )
-
-    ax_single.scatter(
-        R_vals,
-        probs,
-        s=MARKER_SIZE,
-        color=color,
-        label=fr'$T_0={T0:.2f}$'
-    )
-
+    ax_single.plot(R_vals, probs, linestyle='--', linewidth=2, color=c)
+    ax_single.scatter(R_vals, probs, s=MARKER_SIZE, color=c, label=fr'$T_0={T0:.2f}$'
+)
     ########################################################
     # labels
     ########################################################
-
-    ax_single.set_xlabel(
-        r'$R_{iniBlob}\ [\mu m]$',
-        fontsize=24
-    )
-
-    ax_single.set_ylabel(
-        r'B-phase Seeding Probability',
-        fontsize=24
-    )
+    ax_single.set_xlabel(r'$R_{iniBlob}\ [\mu m]$', fontsize=24)
+    ax_single.set_ylabel(r'B-phase Seeding Probability', fontsize=24)
 
     ax_single.set_ylim(-0.05, 1.05)
-
     ax_single.minorticks_on()
 
-    ax_single.grid(
-        True,
-        which='major',
-        linestyle='-',
-        linewidth=0.8
-    )
+    ax_single.grid(True, which='major', linestyle='-', linewidth=0.8)
+    ax_single.grid(True, which='minor', linestyle=':', linewidth=0.5, color='gray')
+    ax_single.tick_params(axis='both', which='major', labelsize=18)
+    ax_single.legend(prop={'size': 18}, loc='best')
 
-    ax_single.grid(
-        True,
-        which='minor',
-        linestyle=':',
-        linewidth=0.5,
-        color='gray'
-    )
-
-    ax_single.tick_params(
-        axis='both',
-        which='major',
-        labelsize=18
-    )
-
-    ax_single.legend(
-        prop={'size': 18},
-        loc='best'
-    )
-
-    fig_single.subplots_adjust(
-        left=0.15,
-        bottom=0.15
-    )
+    fig_single.subplots_adjust(left=0.15, bottom=0.15)
 
     ########################################################
     # save
     ########################################################
 
-    single_plot_path = os.path.join(
-        individual_plot_dir,
+    single_plot_path = os.path.join(individual_plot_dir,
         f"BSucSeedingProbability_vs_RiniBlob_T0-{T0:.2f}.png"
     )
-
-    fig_single.savefig(
-        single_plot_path,
-        dpi=300,
-        pad_inches=0.02
-    )
+    fig_single.savefig(single_plot_path, dpi=300, pad_inches=0.02)
 
     plt.close(fig_single)
 
